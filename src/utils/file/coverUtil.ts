@@ -1,6 +1,6 @@
 import { isElectron } from "react-device-detect";
 import BookModel from "../../models/Book";
-import { getStorageLocation } from "../common";
+import { getStorageLocation, isCloudSyncAllowed } from "../common";
 import { Buffer } from "buffer";
 import SyncService from "../storage/syncService";
 import DatabaseService from "../storage/databaseService";
@@ -11,7 +11,6 @@ import {
 } from "../../assets/lib/kookit-extra-browser.min";
 import { getCloudConfig } from "./common";
 import { LocalFileManager } from "./localFile";
-import TokenService from "../storage/tokenService";
 declare var window: any;
 class AsyncQueue {
   private queue: (() => Promise<void>)[] = [];
@@ -378,8 +377,7 @@ class CoverUtil {
     }
   }
   static async uploadCover(cover: string) {
-    let isAuthed = await TokenService.getToken("is_authed");
-    if (isAuthed !== "yes") {
+    if (!(await isCloudSyncAllowed())) {
       return;
     }
     if (isElectron) {
@@ -481,8 +479,7 @@ class CoverUtil {
     }
   }
   static async deleteCloudCover(key: string) {
-    let isAuthed = await TokenService.getToken("is_authed");
-    if (isAuthed !== "yes") {
+    if (!(await isCloudSyncAllowed())) {
       return;
     }
     let coverList = await this.getCloudCoverList();

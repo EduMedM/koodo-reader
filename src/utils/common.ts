@@ -35,6 +35,7 @@ import {
   ocrTesseractLangList,
 } from "../constants/dropdownList";
 import TokenService from "./storage/tokenService";
+import { GDRIVE_SERVICE } from "./storage/gdriveAuth";
 import { getBuiltinPluginDefinition } from "./plugins/catalog";
 import DOMPurify, { type Config } from "dompurify";
 declare var window: any;
@@ -1713,7 +1714,15 @@ export const clearAllData = async () => {
   }
   await localforage.clear();
 };
+// Cloud transfers used to require a Koodo login (is_authed). Our own Google
+// Drive source works without one.
+export const isCloudSyncAllowed = async (): Promise<boolean> =>
+  ConfigService.getItem("defaultSyncOption") === GDRIVE_SERVICE ||
+  (await TokenService.getToken("is_authed")) === "yes";
 export const resetKoodoSync = async () => {
+  if (ConfigService.getItem("defaultSyncOption") === GDRIVE_SERVICE) {
+    return;
+  }
   let encryptToken = await TokenService.getToken(
     ConfigService.getItem("defaultSyncOption") + "_token"
   );

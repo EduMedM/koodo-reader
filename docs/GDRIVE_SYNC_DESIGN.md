@@ -18,8 +18,8 @@
 
 | Decision | Recommendation | Section |
 | --- | --- | --- |
-| Integration level | **Transport swap.** New data source `gdrive` implementing the `SyncUtil` interface; keep `SyncHelper` (bundle) as the merge engine | §3 |
-| Drive scope | **`https://www.googleapis.com/auth/drive.file`** (non-sensitive ⚠️) | §5 |
+| Integration level | **Decided:** transport swap. New data source `gdrive` implementing the `SyncUtil` interface; keep `SyncHelper` (bundle) as the merge engine | §3 |
+| Drive scope | **Decided:** `https://www.googleapis.com/auth/drive.file` (non-sensitive ⚠️) | §5 |
 | OAuth client | **Your own** Google Cloud project: a *Desktop app* client (Electron) and a *Web application* client (phone/web) | §5 |
 | Desktop auth | Authorization Code + PKCE over a **loopback** redirect in the main process; refresh token kept with Electron `safeStorage` | §5.2 |
 | Web/phone auth | Google Identity Services **token client** (short-lived access tokens, no refresh token, no backend) | §5.3 |
@@ -111,14 +111,24 @@ My Drive/
 - **Root discovery:** `q: appProperties has {key='koodoSyncRoot' and value='v1'} and trashed=false`, falling back to name + `'root' in parents`. Cache the id (Electron: `electron-store`; web: `localStorage`). Create subfolders lazily.
 - **Deletes:** move to trash (`files.update {trashed:true}`) instead of permanent delete, so mistakes are recoverable.
 
+**Owner rules (put them in the UI help text):**
+- The **root folder may be moved** anywhere in Drive, e.g. inside another synced folder (discovery uses `appProperties`, not the path ⚠️ verify in M0).
+- **Never rename, move or delete anything inside it.** Files are named `<bookKey>.<ext>` and looked up by exact name in their `type` subfolder.
+- Organize books with in-app shelves and collections, not Drive folders.
+
 ## 5. Authentication
 
 ### 5.1 Google Cloud setup (one time)
 
-1. Create a project and enable the **Google Drive API**.
-2. OAuth consent screen: *External*, add yourself as a user, scope **`drive.file`** only. ⚠️ Apps left in *Testing* get refresh tokens that **expire after 7 days**. Move the app to *In production*; with only non-sensitive scopes this shouldn't need Google verification. Confirm in M0.
-3. Create credentials: an **OAuth client "Desktop app"** for Electron and an **OAuth client "Web application"** with *Authorized JavaScript origins* = the Vercel production URL, e.g. `https://<project>.vercel.app` (+ `http://localhost:3000` for `yarn start`).
-4. Config: git-ignored **`.env.local`** (already in `.gitignore`) holding `VITE_GDRIVE_DESKTOP_CLIENT_ID`, `VITE_GDRIVE_DESKTOP_CLIENT_SECRET`, `VITE_GDRIVE_WEB_CLIENT_ID`, read via `import.meta.env`. The renderer passes the desktop pair to `gdrive-auth-start`. ⚠️ Google treats desktop-app client secrets as non-confidential; they still don't belong in git.
+**Use the "Personal" user type** (Google docs read 2026-12-24: [Manage App Audience](https://support.google.com/cloud/answer/15549945), [when verification is not needed](https://support.google.com/cloud/answer/13464323)). It's limited to the single Google account that created the app, needs no verification, shows no "unverified app" screen, has no publishing status, and is exempt from the 7-day token expiry of *Testing* apps. It's a one-time choice: a Personal project can't become External/Internal, or the reverse.
+
+1. Sign in to Google Cloud with **the account whose Drive will hold the books**. Create the app at the Personal onboarding page: <https://console.cloud.google.com/auth/overview/personal>.
+2. Enable the **Google Drive API** in that project.
+3. On the onboarding page ([steps](https://support.google.com/cloud/answer/15544987)): application type **Desktop app**, leave "Use this client for an AI-powered agent" **unchecked** (it can't be changed later), accept the terms, *Continue*. Then open the page again, pick **the same project** in "Personal mode project" and create a **Web application** client with *Authorized JavaScript origins* `http://localhost` and `http://localhost:3000`, plus the Vercel production URL once it exists. No redirect URI is needed (token popup flow). Both clients must be in the same project: `drive.file` visibility is per project.
+4. The client secret is shown **only once**, at creation. Copy or download it right away.
+5. Put the values in the git-ignored **`.env.local`** (copy of `.env.example`): `VITE_GDRIVE_DESKTOP_CLIENT_ID`, `VITE_GDRIVE_DESKTOP_CLIENT_SECRET`, `VITE_GDRIVE_WEB_CLIENT_ID`. Vite inlines every `VITE_*` value into the build, so **on Vercel set only `VITE_GDRIVE_WEB_CLIENT_ID`**, never the desktop secret.
+
+**Fallback if Personal doesn't work:** user type *External*, then *Audience › Publish app* **before the first sign-in**. *Testing* authorizations expire after 7 days. `drive.file` is listed as non-sensitive ([Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)), so the unverified-app warning and user cap shouldn't apply ⚠️.
 
 ### 5.2 `drive.file` vs `drive`
 
@@ -275,12 +285,12 @@ Consider it if whole-table `.db` uploads get slow on mobile, list-level LWW lose
 
 | # | Scope | Done when |
 | --- | --- | --- |
-| **M0. Spike** (no app code) | Cloud project + both clients. A throwaway Node script: PKCE loopback, create `KoodoReaderSync`, upload/list/download. Repeat the listing with the **web** client. Check token lifetime and status in Production. Run one full upstream sync against a recording fake transport to confirm every remote op goes through injected utils | Both clients list the same folder. A refresh still works after Production publish. No unexpected network calls found |
+| **M0. Spike** (no app code) | Cloud project + both clients. A throwaway Node script: PKCE loopback, create `KoodoReaderSync`, upload/list/download. Repeat the listing with the **web** client. Check token lifetime and status in Production. Run one full upstream sync against a recording fake transport to confirm every remote op goes through injected utils. Move the root folder into another Drive folder and re-run discovery | Both clients list the same folder. A refresh still works after Production publish. No unexpected network calls found. The moved folder is still found and readable |
 | **M1. Desktop auth** | `gdrive-auth.js`, IPC, allowlist, settings "Connect" button, status display, sign-out | Connect, restart the app, still connected. The refresh token is not visible in renderer devtools or logs. Sign-out revokes (next refresh fails) |
 | **M2. Desktop transport** | `gdrive-sync-util.js` + vitest contract tests; `main.js` dispatch; Test-connection button | `yarn test` passes (upload/overwrite/duplicate-cleanup/download-missing/isExist-prefix/stats/backoff). "Test" in settings uploads and deletes `config/test.txt` |
 | **M3. Desktop sync end-to-end** | Credential bypass, gates, Koodo Sync suppression, secret stripping, guards | PC: import a book, highlight, bookmark, read to 40%, sync. Laptop: sync → same book (metadata + cover), highlight, bookmark; opening downloads the file and resumes at 40%. Delete a highlight on the laptop, sync both, and it stays deleted on the PC. **Zero requests to `*.koodoreader.*`** (check devtools network and the main log) |
 | **M4. Web/phone** | `gdriveBrowserSyncUtil.ts`, `gdriveBrowserAuth.ts`, `syncService` dispatch, Vercel deployment (§2.1) | Phone browser: connect, sync, the library appears, opening a book downloads and renders it, and progress round-trips to the desktop within one sync each way |
-| **M5. Hardening** | Duplicate-name cleanup, clock-skew warning, resumable uploads for big books, PWA manifest + `storage.persist()`, optional Picker import, optional MD5 book de-dup | 1,000-book library syncs without rate-limit failures; phone survives a browser restart without losing data |
+| **M5. Hardening** | Duplicate-name cleanup, clock-skew warning, resumable uploads for big books, PWA manifest + `storage.persist()`, optional Picker import, optional MD5 book de-dup, optional shelves-from-subfolders on "Import folder" (Q12) | 1,000-book library syncs without rate-limit failures; phone survives a browser restart without losing data |
 
 ## 11. Testing approach
 
@@ -294,19 +304,20 @@ Consider it if whole-table `.db` uploads get slow on mobile, list-level LWW lose
 | --- | --- | --- | --- |
 | Q1 | **How will you read on the phone?** | A hosted web/PWA · B Capacitor wrapper · C KOReader (progress only) · D official app (incompatible) | ✅ **Decided 2026-12-20: A** (hosted web build), A+ later |
 | Q2 | Where will the web build be hosted (fixes the OAuth JS origin)? | Vercel · Cloudflare Pages · Netlify · GitHub Pages · home server | ✅ **Decided 2026-12-20: Vercel** (§2.1) |
-| Q3 | How much of your Drive may the app access? | "Only files it created itself" (`drive.file`) · "Everything in my Drive" (`drive`) | **`drive.file`**. The cost: books must be added through the app's import, not by dropping files into the folder from the Drive website/app. *Asked again in plain language 2026-12-20; awaiting answer* |
-| Q4 | Reuse Koodo's existing sync logic (the closed `SyncHelper`), or write our own? | Level 1 (reuse) · Level 2 (own protocol) | **Level 1**; revisit after M4 if its fixed rules (§7.1: latest-saved position wins, reading-time and list edits can be lost) bother you. *Asked again in plain language 2026-12-20; awaiting answer* |
+| Q3 | How much of your Drive may the app access? | "Only files it created itself" (`drive.file`) · "Everything in my Drive" (`drive`) | ✅ **Decided 2026-12-22: `drive.file`**. Books enter the sync folder through the app's import (see §12.1 follow-ups) |
+| Q4 | Reuse Koodo's existing sync logic (the closed `SyncHelper`), or write our own? | Level 1 (reuse) · Level 2 (own protocol) | ✅ **Decided 2026-12-22: Level 1**; revisit after M4 only if its fixed rules (§7.1) bother the owner |
 | Q5 | Keep upstream Koodo login and data sources working? | Keep (isolated changes, easier upstream merges) · strip | **Keep**; add our source alongside |
 | Q6 | Phone book policy? | On demand · auto-download all · size cap | **On demand** |
 | Q7 | Encrypt content in Drive client-side? | No · yes (breaks Drive previews, adds key management) | **No** for v1 |
-| Q8 | Folder name/location; allow picking an existing folder? | Fixed `KoodoReaderSync` at root · configurable name · Picker-chosen folder | Configurable name at root |
+| Q8 | Folder name/location; allow picking an existing folder? | Fixed `KoodoReaderSync` at root · configurable name · Picker-chosen folder | Configurable name, created at root. **The owner wants it inside an existing Drive folder.** Simplest: the app creates it at root and the owner moves the whole folder once in the Drive website (root is found by its `appProperties` tag, not its location ⚠️ verify in M0). Optional later: pick the parent folder with the Google Picker |
+| Q12 | Create shelves from subfolder names when using "Import folder"? | No · yes (e.g. `Sci-Fi/…` → shelf "Sci-Fi") | Asked 2026-12-22; awaiting answer. Small fork feature in the import flow (editable code) |
 | Q9 | Conflict-policy changes (furthest progress, summed reading time)? | Accept LWW · level 2 later | Accept LWW for v1 |
 | Q10 | Same-book-imported-on-two-devices duplicates? | Accept · MD5 de-dup tool (M5) | Accept, plus a habit of importing on one device |
 | Q11 | Ship the desktop app how? | `yarn dev` only · `yarn release` installers on both PCs | Installers (dev and packaged builds don't share `localStorage`) |
 
-### 12.1 Pending decisions, in plain language
+### 12.1 Decisions explained in plain language
 
-Q3 and Q4 as put to the project owner on 2026-12-20, written for someone who doesn't know the codebase.
+Q3 and Q4 as put to the project owner on 2026-12-20, written for someone who doesn't know the codebase. **Answered 2026-12-22: A for both.** Follow-up questions and answers are at the end of this section.
 
 #### Q3: How much of your Google Drive should the app be allowed to see?
 
@@ -337,7 +348,52 @@ Every sync has to work out what changed on each device and which version wins. F
 
 **Suggestion:** A now. Switch to B only if one of those rules actually bothers you after real use.
 
-## 13. Risks
+#### Follow-ups to Q3 (2026-12-22)
+
+**"I already have a lot of EPUBs. Do I have to load them through the app?"** Yes, once. The app can only sync books it stored itself.
+- On the PC, use **Import → Import folder** and pick the folder that holds your EPUBs. Subfolders are scanned too (`collectSupportedFiles`, `src/utils/common.ts:2533-2557`). Each book is copied into the library and uploaded to `KoodoReaderSync/book/`.
+- Optionally register that folder as an **auto-import folder** (desktop only). New EPUBs you drop there are imported on the next app start (`scanFolderForNewBooks`, `src/utils/common.ts:2562-2600`; `header/component.tsx:167-187`). Its duplicate check compares file size only, so two different books of identical byte size would be skipped.
+- The laptop and phone then see the whole library after their next sync and download each book when it's first opened.
+- Your original files are not moved or deleted; the app keeps its own copy. If the originals also live in Google Drive, the books take Drive space twice. Delete the originals after checking the import, or keep them as a backup.
+- If the EPUBs are already in Google Drive, the easiest path is Google Drive for desktop, which shows them as a normal folder on the PC, then "Import folder". A Google Picker import (select files in Drive) is an optional later feature (M5).
+
+**"What if I want the books organized in folders inside the main one?"** Don't organize inside the sync folder. It's the app's private storage, not a browsable library:
+- files are named by internal IDs (e.g. `1734567890123.epub`), not titles;
+- all books sit in one flat `book/` folder;
+- the app finds each file by that exact name, so moving or renaming files there breaks it.
+
+Organize **inside the app** instead with **shelves** (a book can be on several) and **collections**. Both sync to every device. Possible small fork feature (Q12): when using "Import folder", create one shelf per subfolder name automatically.
+
+**"Can the Koodo folder live inside a Drive folder I already sync across devices?"** Yes:
+1. The app creates `KoodoReaderSync` at the top of your Drive on first connect.
+2. You move the **whole** folder into your existing folder using the Drive website.
+3. The app finds its folder by a hidden tag, not by location, so it keeps working (⚠️ to be confirmed in M0). Just don't change anything inside it.
+
+Caution: if that parent folder is **mirrored** to your computers by Google Drive for desktop, the Koodo folder (all your books) gets downloaded there too, on top of the copy Koodo keeps itself, so it uses double the disk space. Use Drive for desktop's **"stream files"** mode, or keep the Koodo folder outside the mirrored folder, if disk space matters. Never edit or delete files inside it through that local copy.
+
+## 13. Implementation status (2026-12-22, branch `feature/gdrive-sync`)
+
+Milestones M1–M4 are implemented in code. Nothing has run against the real Google API yet; that needs the owner's OAuth clients (§5.1) and is the M0 check.
+
+| Area | Where | Notes |
+| --- | --- | --- |
+| Desktop sign-in | `src/utils/main/gdrive-auth.js`; IPC `gdrive-auth-start/status/signout` in `main.js` + `preload.js` | PKCE loopback, `safeStorage`; session kept in memory only when OS encryption is unavailable |
+| Desktop transport | `src/utils/main/gdrive-sync-util.js`, `src/utils/main/gdrive-http.js` | `main.js` `createSyncUtil()` dispatches `service === "gdrive"`. Extra file vs §9.2: `gdrive-http.js` (Node `https`, honors the proxy agents) |
+| Web transport + sign-in | `src/utils/storage/gdriveBrowserSyncUtil.ts`, `src/utils/storage/gdriveAuth.ts` (plan said `gdriveBrowserAuth.ts`; one file serves both runtimes) | Web access token cached in `localStorage.gdriveWebToken` (~1 h) so reloads don't need a new popup |
+| Credential bypass | `src/utils/file/common.ts` `getCloudToken` → `getGDriveCloudConfig()` | Returns `{service, rootFolderName}`; aborts the sync when not connected or (web) the token can't be renewed |
+| Gates removed for `gdrive` | `isCloudSyncAllowed()` in `src/utils/common.ts`; `bookUtil.ts`, `coverUtil.ts`, `header/component.tsx`, `syncSetting/component.tsx` | Sync button, startup auto-sync, scheduled sync, book/cover transfers, backup/restore |
+| Data-loss guards | `header/component.tsx` | `handleFetchUserInfo()` only when logged in to Koodo (avoids the `handleExitApp` wipe); no Koodo Sync upsell; `resetKoodoSync()` is a no-op for `gdrive` |
+| Secret stripping | `configUtil.ts` `GDRIVE_SKIP_CONFIG_KEYS` | `aiModelConfig`, `thirdpartyToken` not uploaded; probe confirmed other devices keep their local values |
+| UI + strings | `driveList.tsx` entry "Google Drive (personal folder)"; 9 keys in `en.json` | Connect = add data source; delete data source = sign out |
+| Config | `.env.example` → copy to `.env.local`; types in `src/vite-env.d.ts` | |
+
+**Safety rule added during implementation:** the transports **throw** (aborting the sync) when a `config` download or any listing fails, instead of returning `false`. `ConfigUtil` treats `false` as "cloud is empty", and merging against an empty cloud would overwrite the remote library.
+
+**Tests** (`yarn test`): 36 new tests, all passing. They cover the desktop transport (20), desktop sign-in incl. the real loopback flow (8), the web transport (7), and one **two-device end-to-end sync through the bundle's real `SyncHelper`** (`gdriveSyncProtocol.test.ts`): books, highlights, progress and deletions converge, with zero requests outside the fake Drive. `yarn typecheck` and `vite build` pass. The upstream test `customVoiceSandbox.test.ts › removes direct network builtins…` fails on this machine with and without these changes (environment).
+
+**Not done yet:** real-Google M0 check; PWA manifest/`storage.persist()`; clock-skew warning; Google Picker import; shelves-from-subfolders (Q12); MD5 duplicate-book tool; `vercel.json` (Vercel settings from §2.1 can be entered in the Vercel UI instead).
+
+## 14. Risks
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |

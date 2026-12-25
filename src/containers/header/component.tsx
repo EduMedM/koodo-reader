@@ -50,6 +50,10 @@ import { getTempToken, updateUserConfig } from "../../utils/request/user";
 import i18n from "../../i18n";
 import { getNotification } from "../../utils/request/common";
 import TokenService from "../../utils/storage/tokenService";
+import {
+  GDRIVE_SERVICE,
+  prepareGDriveSession,
+} from "../../utils/storage/gdriveAuth";
 import { useAppStore } from "../../store/useAppStore";
 
 export interface HeaderProps {
@@ -158,7 +162,11 @@ const Header = (props: HeaderProps) => {
         return;
       }
       if (!isSyncRef.current && !isSyncingRef.current) {
-        const userInfo = await handleFetchUserInfo();
+        // Koodo API calls without a login answer 401, which wipes the data
+        // source settings (handleExitApp); only fetch user info when logged in.
+        const userInfo = useAppStore.getState().manager.isAuthed
+          ? await handleFetchUserInfo()
+          : null;
         await handleCloudSyncRef.current(userInfo);
       }
     }, intervalMs);
@@ -232,7 +240,9 @@ const Header = (props: HeaderProps) => {
       !isSyncRef.current
     ) {
       ConfigService.setItem("isFinshReading", "yes");
-      let userInfo = await handleFetchUserInfo();
+      let userInfo = useAppStore.getState().manager.isAuthed
+        ? await handleFetchUserInfo()
+        : null;
       setIsSync(true);
       await handleCloudSync(userInfo);
       ConfigService.setItem("isFinshReading", "no");
@@ -455,6 +465,8 @@ const Header = (props: HeaderProps) => {
       if (useAppStore.getState().sidebar.mode === "home") {
         navigate("/manager/home");
         if (
+          useAppStore.getState().manager.isAuthed &&
+          ConfigService.getItem("defaultSyncOption") !== GDRIVE_SERVICE &&
           ConfigService.getReaderConfig("isFirstSync") !== "no" &&
           ConfigService.getReaderConfig("isEnableKoodoSync") !== "yes"
         ) {
@@ -694,6 +706,16 @@ const Header = (props: HeaderProps) => {
       if (!willAutoSync) {
         handleOpenLastReadBook();
         autoScanFoldersOnStart();
+      } else if (
+        ConfigService.getItem("defaultSyncOption") === GDRIVE_SERVICE &&
+        (await TokenService.getToken("is_authed")) !== "yes"
+      ) {
+        // Without a Koodo login the isAuthed effect below never runs the
+        // startup sync, so do it here for our own Google Drive source.
+        setIsSync(true);
+        await handleCloudSyncRef.current(null);
+        await handleOpenLastReadBook();
+        await autoScanFoldersOnStart();
       }
       startScheduledSync();
     };
@@ -889,7 +911,13 @@ const Header = (props: HeaderProps) => {
           <div
             className="setting-icon-container"
             onClick={async () => {
-              if (isAuthed) {
+              const isGDriveSync =
+                ConfigService.getItem("defaultSyncOption") === GDRIVE_SERVICE;
+              if (isGDriveSync) {
+                // first, while the click still counts as a user gesture (web popup)
+                await prepareGDriveSession();
+              }
+              if (isAuthed || isGDriveSync) {
                 if (!ConfigService.getItem("defaultSyncOption")) {
                   toast(
                     t(
@@ -901,7 +929,7 @@ const Header = (props: HeaderProps) => {
                   return;
                 }
                 setIsSync(true);
-                let userInfo = await handleFetchUserInfo();
+                let userInfo = isAuthed ? await handleFetchUserInfo() : null;
                 await handleCloudSync(userInfo);
               } else {
                 if (

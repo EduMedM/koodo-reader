@@ -51,6 +51,11 @@ const {
   backupToPath,
   restoreFromPath,
 } = require("./src/utils/main/backup-util");
+const { createGDriveAuth } = require("./src/utils/main/gdrive-auth");
+const {
+  GDriveSyncUtil,
+  ROOT_FOLDER_STORE_KEY: GDRIVE_ROOT_FOLDER_STORE_KEY,
+} = require("./src/utils/main/gdrive-sync-util");
 const {
   setDiscordActivity,
   clearDiscordActivity,
@@ -482,10 +487,22 @@ const getDBConnection = (dbName, storagePath, sqlStatement) => {
   }
   return dbConnection[dbName];
 };
+// 自建 Google Drive 数据源（"gdrive"）不走 kookit 的 SyncUtil，也不经过 Koodo 服务器
+const gdriveAuth = createGDriveAuth({
+  store,
+  getSafeStorage: () => require("electron").safeStorage,
+  openExternal: (url) => shell.openExternal(url),
+});
+const createSyncUtil = async (config) => {
+  if (config.service === "gdrive") {
+    return new GDriveSyncUtil(config, { auth: gdriveAuth, store, log });
+  }
+  const { SyncUtil } = await import("./src/assets/lib/kookit-extra.min.mjs");
+  return new SyncUtil(config.service, config);
+};
 const getSyncUtil = async (config, isUseCache = true) => {
   if (!isUseCache || !syncUtilCache[config.service]) {
-    const { SyncUtil } = await import("./src/assets/lib/kookit-extra.min.mjs");
-    syncUtilCache[config.service] = new SyncUtil(config.service, config);
+    syncUtilCache[config.service] = await createSyncUtil(config);
   }
   return syncUtilCache[config.service];
 };
@@ -497,8 +514,7 @@ const removeSyncUtil = (config) => {
 };
 const getPickerUtil = async (config, isUseCache = true) => {
   if (!isUseCache || !pickerUtilCache[config.service]) {
-    const { SyncUtil } = await import("./src/assets/lib/kookit-extra.min.mjs");
-    pickerUtilCache[config.service] = new SyncUtil(config.service, config);
+    pickerUtilCache[config.service] = await createSyncUtil(config);
   }
   return pickerUtilCache[config.service];
 };
@@ -1336,6 +1352,19 @@ const createMainWin = () => {
   ipcMain.handle("cloud-close", async (event, config) => {
     removeSyncUtil(config);
     return "pong";
+  });
+  // 参数（clientId/clientSecret）在 gdrive-auth.start 内校验
+  ipcMain.handle("gdrive-auth-start", async (event, config) => {
+    return gdriveAuth.start(config);
+  });
+  ipcMain.handle("gdrive-auth-status", async () => {
+    return gdriveAuth.status();
+  });
+  ipcMain.handle("gdrive-auth-signout", async () => {
+    const result = await gdriveAuth.signOut();
+    removeSyncUtil({ service: "gdrive" });
+    store.delete(GDRIVE_ROOT_FOLDER_STORE_KEY);
+    return result;
   });
 
   ipcMain.handle("clear-tts", async (event, config) => {

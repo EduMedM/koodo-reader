@@ -16,7 +16,7 @@ Working reference for this fork. Its goal is a **self-owned Google Drive folder 
 3. **Wire protocol:** timestamped per-record sync records in `config/sync.json`, plus whole-table SQLite snapshots `config/<table>.db`, plus `config/config.json`. Files live under `book/` and `cover/`.
 4. **Reading progress, shelves, collections, reading time and settings live in `localStorage`** (`ConfigService`), not in SQLite.
 5. **The web build has no PWA support.** On mobile browsers the library falls back to IndexedDB (`localforage`), which the browser may evict.
-6. **Recommended plan:** a new `gdrive` data source with our own Google OAuth client and a `SyncUtil`-compatible transport (Electron main process on desktop, `fetch` in the browser), reusing `SyncHelper` unchanged. The phone runs the same web build, self-hosted over HTTPS. See [GDRIVE_SYNC_DESIGN.md](GDRIVE_SYNC_DESIGN.md) §12 for the decisions you still need to make.
+6. **Plan (decided 2026-12-20/22):** a new `gdrive` data source with our own Google OAuth client and scope `drive.file`. It uses a `SyncUtil`-compatible transport (Electron main process on desktop, `fetch` in the browser) and reuses `SyncHelper` unchanged. The phone runs the same web build, hosted on Vercel. Decision log and remaining questions: [GDRIVE_SYNC_DESIGN.md](GDRIVE_SYNC_DESIGN.md) §12.
 
 ## Evidence legend (used in all docs)
 

@@ -14,10 +14,15 @@ import { handleExitApp } from "../request/common";
 import toast from "react-hot-toast";
 import i18n from "../../i18n";
 import Note from "../../models/Note";
+import { GDRIVE_SERVICE } from "../storage/gdriveAuth";
 
 // 仅供当前设备使用的配置：备份、快照和恢复时一律跳过，
 // 避免图书内脚本执行权限等敏感开关随图书库迁移到其他设备
 export const BACKUP_SKIP_CONFIG_KEYS = ["allowScriptBooks"];
+// Never uploaded to our own Google Drive folder: AI provider keys and
+// KOReader credentials. When the cloud config.json lacks them, the sync keeps
+// each device's local values (verified against SyncHelper, 2026-12-22).
+const GDRIVE_SKIP_CONFIG_KEYS = ["aiModelConfig", "thirdpartyToken"];
 
 class ConfigUtil {
   public static syncData: any = {};
@@ -73,8 +78,13 @@ class ConfigUtil {
       config = ConfigService.getAllSyncRecord();
     } else {
       let configList = CommonTool.configList;
+      const isGDrive =
+        ConfigService.getItem("defaultSyncOption") === GDRIVE_SERVICE;
       for (let i = 0; i < configList.length; i++) {
         let item = configList[i];
+        if (isGDrive && GDRIVE_SKIP_CONFIG_KEYS.includes(item)) {
+          continue;
+        }
         if (ConfigService.getItem(item)) {
           config[item] = ConfigService.getItem(item);
         }

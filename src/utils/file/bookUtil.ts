@@ -3,7 +3,11 @@ import { isElectron } from "react-device-detect";
 import localforage from "localforage";
 import BookModel from "../../models/Book";
 import toast from "react-hot-toast";
-import { getStorageLocation, showDownloadProgress } from "../common";
+import {
+  getStorageLocation,
+  isCloudSyncAllowed,
+  showDownloadProgress,
+} from "../common";
 import SyncService from "../storage/syncService";
 import { CommonTool } from "../../assets/lib/kookit-extra-browser.min";
 import DatabaseService from "../storage/databaseService";
@@ -12,7 +16,6 @@ import i18n from "../../i18n";
 import { getCloudConfig } from "./common";
 import CoverUtil from "./coverUtil";
 import { LocalFileManager } from "./localFile";
-import TokenService from "../storage/tokenService";
 declare var window: any;
 
 class BookUtil {
@@ -274,7 +277,7 @@ class BookUtil {
         position: "bottom-center",
       });
       if (
-        (await TokenService.getToken("is_authed")) === "yes" &&
+        (await isCloudSyncAllowed()) &&
         (await this.isBookExistInCloud(book.key))
       ) {
         let timer = showDownloadProgress(
@@ -491,8 +494,7 @@ class BookUtil {
     if (key.startsWith("cache")) {
       return;
     }
-    let isAuthed = await TokenService.getToken("is_authed");
-    if (isAuthed !== "yes") {
+    if (!(await isCloudSyncAllowed())) {
       return;
     }
     let service = ConfigService.getItem("defaultSyncOption");
@@ -536,8 +538,7 @@ class BookUtil {
     }
   }
   static async deleteCloudBook(key: string, format: string) {
-    let isAuthed = await TokenService.getToken("is_authed");
-    if (isAuthed !== "yes") {
+    if (!(await isCloudSyncAllowed())) {
       return;
     }
     let service = ConfigService.getItem("defaultSyncOption");

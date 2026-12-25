@@ -1,5 +1,14 @@
 export const driveList = [
   {
+    // Self-owned Google Drive folder sync (no Koodo account): src/utils/storage/gdriveAuth.ts
+    label: "Google Drive (personal folder)",
+    value: "gdrive",
+    icon: "icon-googledrive",
+    isPro: false,
+    support: ["desktop", "browser", "phone"],
+    scoped: true,
+  },
+  {
     label: "WebDAV",
     value: "webdav",
     icon: "icon-webdav",

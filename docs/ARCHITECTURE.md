@@ -195,7 +195,7 @@ Docker: `Dockerfile` copies a **prebuilt** `build/` into Caddy (`/usr/share/cadd
 
 | Command | What it does (`package.json` scripts) ✅ |
 | --- | --- |
-| `yarn` | Install deps. `postinstall` runs `scripts/patch-nan.js` and `electron-builder install-app-deps`. Node ≥ 22.12 required. **`node_modules` is not installed in this checkout yet.** |
+| `yarn` | Install deps. `postinstall` runs `scripts/patch-nan.js` and `electron-builder install-app-deps`. Node ≥ 22.12 required. See "Installing on this machine" below |
 | `yarn dev` | `concurrently`: Vite on :3000 (`BROWSER=none`), then `wait-on http://127.0.0.1:3000/` and `nodemon` restarting `electron .` on changes to `main.js` / `src/utils/plugins/main` |
 | `yarn start` | Vite dev server only (web mode), bound to `0.0.0.0:3000`, so it's reachable from a phone on the LAN (but not a secure context) |
 | `yarn build` | `vite build` → `build/` (relative base `./`, assets in `build/static`) |
@@ -206,6 +206,12 @@ Docker: `Dockerfile` copies a **prebuilt** `build/` into Caddy (`/usr/share/cadd
 | `yarn release` | `yarn build` then `electron-builder` (NSIS/zip/portable on Windows) |
 | `yarn rebuild` | `electron-rebuild -f -w better-sqlite3` |
 | `yarn analyze` | Bundle visualizer → `build/stats.html` |
+
+> **Installing on this machine (Windows, Node 26, no Visual Studio), as done on 2026-12-22:**
+> - Node 26 no longer bundles corepack, so run Yarn 1 as `npx --yes yarn@1.22.22 install`.
+> - The install ends with a `better-sqlite3` node-gyp error (no Visual Studio). It's harmless: v13 ships a prebuilt N-API binary (`prebuilds/win32-x64.node`) that loads in Node and Electron 35 (verified).
+> - Electron's postinstall unpacks only `dist/locales` on Node 26 and exits 0. Fix: extract the cached `%LOCALAPPDATA%\electron\Cache\…\electron-v35.7.5-win32-x64.zip` (checksum matched `checksums.json`) into `node_modules/electron/dist` with Windows `tar -xf`, then write `electron.exe` into `node_modules/electron/path.txt`. Then run `node scripts/patch-nan.js`.
+> - Packaged-mode smoke run without the Vite server: `ELECTRON_IS_DEV=0 node_modules/electron/dist/electron.exe .` (loads `build/`, so run `vite build` first).
 
 > **Packaging gotcha** ✅: `package.json › build.files` ships only `build/**`, `main.js`, `preload.js`, `chat-preload.js`, `src/utils/main/**/*.js`, `src/utils/plugins/main/**/*.js` and `src/assets/lib/kookit-extra.min.mjs`. **New main-process modules must live under `src/utils/main/`** (or be added to `build.files`), or the packaged app crashes on `require`.
 

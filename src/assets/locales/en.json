@@ -1250,5 +1250,14 @@
   "Words": "Words",
   "Already imported": "Already imported",
   "Re-add": "Re-add",
-  "This data source has already been added. Re-adding will overwrite the existing configuration. Do you want to continue?": "This data source has already been added. Re-adding will overwrite the existing configuration. Do you want to continue?"
+  "This data source has already been added. Re-adding will overwrite the existing configuration. Do you want to continue?": "This data source has already been added. Re-adding will overwrite the existing configuration. Do you want to continue?",
+  "Google Drive (personal folder)": "Google Drive (personal folder)",
+  "Connecting to Google Drive": "Connecting to Google Drive",
+  "Google Drive is not configured. Add the client IDs to .env.local and rebuild the app": "Google Drive is not configured. Add the client IDs to .env.local and rebuild the app",
+  "Please allow Koodo Reader to access its own Google Drive files": "Please allow Koodo Reader to access its own Google Drive files",
+  "Google Drive authorization was cancelled": "Google Drive authorization was cancelled",
+  "Google Drive authorization failed": "Google Drive authorization failed",
+  "Google Drive is not connected, please connect it in Settings - Sync": "Google Drive is not connected, please connect it in Settings - Sync",
+  "Google Drive session expired, tap the sync button to reconnect": "Google Drive session expired, tap the sync button to reconnect",
+  "This system can't store the Google Drive sign-in securely, you will need to connect again after restarting Koodo Reader": "This system can't store the Google Drive sign-in securely, you will need to connect again after restarting Koodo Reader"
 }

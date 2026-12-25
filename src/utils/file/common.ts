@@ -17,6 +17,7 @@ import i18n from "../../i18n";
 import BookUtil from "./bookUtil";
 import { isCustomRendererPlugin } from "../plugins/customPlugin";
 import { isBuiltinPluginKey } from "../plugins/catalog";
+import { GDRIVE_SERVICE, getGDriveCloudConfig } from "../storage/gdriveAuth";
 declare var window: any;
 
 // File System Access API type declarations
@@ -295,6 +296,10 @@ export const getCloudConfig = (service: string): Promise<any> => {
   return next;
 };
 export const getCloudToken = async (service: string) => {
+  // Our own Google Drive source keeps credentials out of the Koodo token server
+  if (service === GDRIVE_SERVICE) {
+    return await getGDriveCloudConfig();
+  }
   if (configCache[service]) {
     return configCache[service];
   } else {

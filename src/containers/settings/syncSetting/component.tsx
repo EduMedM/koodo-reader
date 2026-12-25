@@ -47,6 +47,12 @@ import BookUtil from "../../../utils/file/bookUtil";
 import Book from "../../../models/Book";
 import ConfigUtil from "../../../utils/file/configUtil";
 import TokenService from "../../../utils/storage/tokenService";
+import {
+  connectGDrive,
+  disconnectGDrive,
+  GDRIVE_SERVICE,
+  getGDriveErrorMessage,
+} from "../../../utils/storage/gdriveAuth";
 import { useAppStore } from "../../../store/useAppStore";
 
 export interface SettingInfoState {
@@ -144,6 +150,50 @@ const SyncSetting = () => {
     }
   };
 
+  // Our own Google Drive folder: own OAuth client, no Koodo account or token server
+  const handleAddGDrive = async () => {
+    toast.loading(t("Connecting to Google Drive"), { id: "adding-sync-id" });
+    const result = await connectGDrive();
+    if (!result.ok) {
+      toast.error(getGDriveErrorMessage(result.error), {
+        id: "adding-sync-id",
+        duration: 6000,
+      });
+      return;
+    }
+    SyncService.removeSyncUtil(GDRIVE_SERVICE);
+    removeCloudConfig(GDRIVE_SERVICE);
+    if (isElectron) {
+      await window.electronAPI.invoke("cloud-close", {
+        service: GDRIVE_SERVICE,
+      });
+    }
+    ConfigService.setListConfig(GDRIVE_SERVICE, "dataSourceList");
+    if (!ConfigService.getItem("defaultSyncOption")) {
+      ConfigService.setItem("defaultSyncOption", GDRIVE_SERVICE);
+      handleFetchDefaultSyncOption();
+    }
+    if (ConfigService.getItem("defaultSyncOption") === GDRIVE_SERVICE) {
+      // Koodo Sync would send notes and progress to Koodo's servers instead
+      ConfigService.setReaderConfig("isEnableKoodoSync", "no");
+      setPartialState({ isEnableKoodoSync: false });
+    }
+    handleFetchDataSourceList();
+    setPartialState({ showDefaultSyncAddGrid: false });
+    toast.success(
+      t("Binding successful") + (result.email ? ` (${result.email})` : ""),
+      { id: "adding-sync-id" }
+    );
+    if (result.persisted === false) {
+      toast(
+        t(
+          "This system can't store the Google Drive sign-in securely, you will need to connect again after restarting Koodo Reader"
+        ),
+        { duration: 6000 }
+      );
+    }
+  };
+
   const handleAddDataSource = async (event: any) => {
     let targetDrive = event.target.value;
     if (!targetDrive) {
@@ -160,6 +210,10 @@ const SyncSetting = () => {
           "Koodo Reader's web version are limited by the browser, for more powerful features, please download the desktop version."
         )
       );
+      return;
+    }
+    if (targetDrive === GDRIVE_SERVICE) {
+      await handleAddGDrive();
       return;
     }
     if (!isAuthed) {
@@ -286,6 +340,9 @@ const SyncSetting = () => {
     if (!targetDrive) {
       return;
     }
+    if (targetDrive === GDRIVE_SERVICE) {
+      await disconnectGDrive();
+    }
     await TokenService.setToken(targetDrive + "_token", "");
     SyncService.removeSyncUtil(targetDrive);
     removeCloudConfig(targetDrive);
@@ -311,11 +368,15 @@ const SyncSetting = () => {
     if (!newValue) {
       return;
     }
-    if (!isAuthed) {
+    if (!isAuthed && newValue !== GDRIVE_SERVICE) {
       toast(t("Please upgrade to Pro to use this feature"));
       handleSetting(true);
       handleSettingMode("account");
       return;
+    }
+    if (newValue === GDRIVE_SERVICE) {
+      ConfigService.setReaderConfig("isEnableKoodoSync", "no");
+      setPartialState({ isEnableKoodoSync: false });
     }
 
     ConfigService.setItem("defaultSyncOption", newValue);
@@ -412,7 +473,10 @@ const SyncSetting = () => {
       }
       return;
     }
-    if (!(await TokenService.getToken(name + "_token"))) {
+    if (
+      name !== GDRIVE_SERVICE &&
+      !(await TokenService.getToken(name + "_token"))
+    ) {
       handleTokenDialog(true);
       return;
     }
@@ -465,7 +529,10 @@ const SyncSetting = () => {
       }
       return;
     }
-    if (!(await TokenService.getToken(name + "_token"))) {
+    if (
+      name !== GDRIVE_SERVICE &&
+      !(await TokenService.getToken(name + "_token"))
+    ) {
       handleTokenDialog(true);
       return;
     }
@@ -684,6 +751,8 @@ const SyncSetting = () => {
   };
 
   const { showDefaultSyncAddGrid } = state;
+  const isGDriveDefault = defaultSyncOption === GDRIVE_SERVICE;
+  const canUseCloudSync = isAuthed || isGDriveDefault;
   return (
     <>
       <div
@@ -1236,8 +1305,15 @@ const SyncSetting = () => {
         </select>
       </div>
 
-      {isAuthed && renderSwitchOption(syncSettingList)}
-      {isAuthed && (
+      {canUseCloudSync &&
+        renderSwitchOption(
+          isGDriveDefault
+            ? syncSettingList.filter(
+                (item) => item.propName !== "isEnableKoodoSync"
+              )
+            : syncSettingList
+        )}
+      {canUseCloudSync && (
         <>
           <div className="setting-dialog-new-title">
             <Trans>Scheduled sync interval</Trans>
