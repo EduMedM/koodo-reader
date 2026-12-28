@@ -311,29 +311,31 @@ const EditDialog = () => {
       )}
       <div className="edit-dialog-title" style={{ position: "relative" }}>
         <Trans>Edit Book</Trans>
-        <div
-          style={{
-            fontSize: 16,
-            color: "rgb(231, 69, 69)",
-            position: "absolute",
-            right: 20,
-            top: 23,
-            cursor: "pointer",
-            opacity: 0.8,
-          }}
-          onClick={() => {
-            if (!isAuthed) {
-              toast(t("Please upgrade to Pro to use this feature"));
-              handleSetting(true);
-              handleSettingMode("account");
-              return;
-            }
-            setState((prev) => ({ ...prev, isMetadataDialogOpen: true }));
-          }}
-        >
-          <Trans>Get metadata</Trans>
-          <span style={{ fontSize: "13px", color: "#f16464" }}> (Pro)</span>
-        </div>
+        {isAuthed && (
+          <div
+            style={{
+              fontSize: 16,
+              color: "rgb(231, 69, 69)",
+              position: "absolute",
+              right: 20,
+              top: 23,
+              cursor: "pointer",
+              opacity: 0.8,
+            }}
+            onClick={() => {
+              if (!isAuthed) {
+                toast(t("Please upgrade to Pro to use this feature"));
+                handleSetting(true);
+                handleSettingMode("account");
+                return;
+              }
+              setState((prev) => ({ ...prev, isMetadataDialogOpen: true }));
+            }}
+          >
+            <Trans>Get metadata</Trans>
+            <span style={{ fontSize: "13px", color: "#f16464" }}> (Pro)</span>
+          </div>
+        )}
       </div>
 
       <div className="edit-dialog-body">
@@ -374,24 +376,26 @@ const EditDialog = () => {
             <span className="edit-dialog-label">
               <Trans>Book name</Trans>
             </span>
-            <span className="edit-dialog-ai-button" onClick={handleAnalyzeTitle}>
-              <svg
-                viewBox="0 0 24 24"
-                width="14"
-                height="14"
-                fill="currentColor"
-                style={{
-                  animation: state.isAnalyzing
-                    ? "edit-dialog-ai-spin 1s linear infinite"
-                    : undefined,
-                }}
-              >
-                <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z" />
-              </svg>
-              <span className="edit-dialog-ai-text">
-                <Trans>Recognize title with AI</Trans>
+            {isAuthed && (
+              <span className="edit-dialog-ai-button" onClick={handleAnalyzeTitle}>
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="currentColor"
+                  style={{
+                    animation: state.isAnalyzing
+                      ? "edit-dialog-ai-spin 1s linear infinite"
+                      : undefined,
+                  }}
+                >
+                  <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z" />
+                </svg>
+                <span className="edit-dialog-ai-text">
+                  <Trans>Recognize title with AI</Trans>
+                </span>
               </span>
-            </span>
+            )}
           </div>
           <input className="edit-dialog-input" ref={nameRef} />
         </div>

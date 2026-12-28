@@ -1361,42 +1361,46 @@ const TextToSpeech = () => {
           </span>
         </div>
         {/* Multi-role reading section */}
-        <SwitchRow
-          variant="setting"
-          title={
-            <>
-              <Trans>Multi-role speech</Trans>
-              <span style={{ fontSize: "13px", color: "#f16464" }}> (Pro)</span>
-            </>
-          }
-          titleStyle={{ width: "calc(100% - 50px)" }}
-          style={{
-            marginLeft: "20px",
-            width: "88%",
-            marginTop: "20px",
-            fontWeight: 500,
-            alignItems: "center",
-          }}
-          isEnabled={stateRef.current.multiRoleEnabled}
-          onClick={() => {
-            handleMultiRoleToggle(!stateRef.current.multiRoleEnabled);
-          }}
-        />
-        <p
-          className="setting-option-subtitle"
-          style={{
-            marginLeft: "20px",
-            marginRight: "20px",
-            marginBottom: "10px",
-          }}
-        >
-          <Trans>
-            {
-              "Analyze books, with different characters reading aloud in different voices"
-            }
-          </Trans>
-        </p>
-        {stateRef.current.multiRoleEnabled && (
+        {isAuthed && (
+          <>
+            <SwitchRow
+              variant="setting"
+              title={
+                <>
+                  <Trans>Multi-role speech</Trans>
+                  <span style={{ fontSize: "13px", color: "#f16464" }}> (Pro)</span>
+                </>
+              }
+              titleStyle={{ width: "calc(100% - 50px)" }}
+              style={{
+                marginLeft: "20px",
+                width: "88%",
+                marginTop: "20px",
+                fontWeight: 500,
+                alignItems: "center",
+              }}
+              isEnabled={stateRef.current.multiRoleEnabled}
+              onClick={() => {
+                handleMultiRoleToggle(!stateRef.current.multiRoleEnabled);
+              }}
+            />
+            <p
+              className="setting-option-subtitle"
+              style={{
+                marginLeft: "20px",
+                marginRight: "20px",
+                marginBottom: "10px",
+              }}
+            >
+              <Trans>
+                {
+                  "Analyze books, with different characters reading aloud in different voices"
+                }
+              </Trans>
+            </p>
+          </>
+        )}
+        {isAuthed && stateRef.current.multiRoleEnabled && (
           <>
             {/* Voice Type Selection */}
             <div

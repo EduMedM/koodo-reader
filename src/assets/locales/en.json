@@ -1259,5 +1259,6 @@
   "Google Drive authorization failed": "Google Drive authorization failed",
   "Google Drive is not connected, please connect it in Settings - Sync": "Google Drive is not connected, please connect it in Settings - Sync",
   "Google Drive session expired, tap the sync button to reconnect": "Google Drive session expired, tap the sync button to reconnect",
-  "This system can't store the Google Drive sign-in securely, you will need to connect again after restarting Koodo Reader": "This system can't store the Google Drive sign-in securely, you will need to connect again after restarting Koodo Reader"
+  "This system can't store the Google Drive sign-in securely, you will need to connect again after restarting Koodo Reader": "This system can't store the Google Drive sign-in securely, you will need to connect again after restarting Koodo Reader",
+  "Modified version": "Modified version"
 }

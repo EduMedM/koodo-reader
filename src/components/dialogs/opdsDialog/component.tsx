@@ -1,6 +1,7 @@
 import { useLatest } from "../../../utils/hooks/useLatest";
 import { useTranslation } from "react-i18next";
 import React, { useEffect, useRef, useState } from "react";
+import "../updateDialog/updateInfo.css";
 import "./opdsDialog.css";
 import { Trans } from "react-i18next";
 import toast from "react-hot-toast";

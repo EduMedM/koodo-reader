@@ -19,6 +19,7 @@ import CoverUtil from "../../utils/file/coverUtil";
 import { Readability } from "@mozilla/readability";
 import {
   calculateFileMD5,
+  isCloudSyncAllowed,
   clearComicTemp,
   getTextRules,
   isFixedLayoutBook,
@@ -288,8 +289,8 @@ const ImportLocal = (props: ImportLocalProps) => {
         if (isPreventAdd) {
           //ignore
         } else if (
-          isAuthed &&
-          ConfigService.getItem("defaultSyncOption")
+          ConfigService.getItem("defaultSyncOption") &&
+          (await isCloudSyncAllowed())
         ) {
           await BookUtil.addBook(
             book.key,
@@ -319,7 +320,8 @@ const ImportLocal = (props: ImportLocalProps) => {
       } else {
         if (
           !isImportPath ||
-          (isAuthed && ConfigService.getItem("defaultSyncOption"))
+          (ConfigService.getItem("defaultSyncOption") &&
+            (await isCloudSyncAllowed()))
         ) {
           await BookUtil.addBook(
             book.key,
@@ -1414,14 +1416,16 @@ const ImportLocal = (props: ImportLocalProps) => {
                         ></input>
                       )}
                     </div>
-                    <div
-                      className="more-option-item"
-                      onClick={handleCloudImport}
-                    >
-                      <span className="more-option-text">
-                        <Trans>From cloud storage</Trans>
-                      </span>
-                    </div>
+                    {isAuthed && (
+                      <div
+                        className="more-option-item"
+                        onClick={handleCloudImport}
+                      >
+                        <span className="more-option-text">
+                          <Trans>From cloud storage</Trans>
+                        </span>
+                      </div>
+                    )}
                     <div
                       className="more-option-item"
                       onClick={handleOPDSImport}

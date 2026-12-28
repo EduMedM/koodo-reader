@@ -760,7 +760,11 @@ export const useAppStore = create<AppState>()((set, get) => {
               pluginList.push(assistPlugin);
             }
           }
-          if (ConfigService.getReaderConfig("isDisableAI") !== "yes") {
+          const isAuthed = (await TokenService.getToken("is_authed")) === "yes";
+          // "Official" services are Koodo Pro: they need a Koodo login
+          const isOfficialAvailable =
+            isAuthed && ConfigService.getReaderConfig("isDisableAI") !== "yes";
+          if (isOfficialAvailable) {
             let dictPlugin = new PluginModel(
               "official-ai-dict-plugin",
               "dictionary",
@@ -804,8 +808,7 @@ export const useAppStore = create<AppState>()((set, get) => {
             );
             pluginList.push(sumPlugin);
           }
-          const isAuthed = (await TokenService.getToken("is_authed")) === "yes";
-          if (ConfigService.getReaderConfig("isDisableAI") !== "yes") {
+          if (isOfficialAvailable) {
             let sortedVoiceList = [
               ...KookitConfig.OfficialVoiceList.map((item) => {
                 return {

@@ -159,6 +159,28 @@ describe("createGDriveAuth", () => {
     await expect(auth.start(config)).resolves.toEqual({ ok: false, error: "GDRIVE_AUTH_FAILED" });
   });
 
+  it("starts over when the browser window was closed", async () => {
+    const follow = browserReturning((state) => `code=c&state=${state}`);
+    let attempts = 0;
+    const auth = createGDriveAuth({
+      store: makeStore(),
+      getSafeStorage: () => makeSafeStorage(),
+      // first attempt: the tab is closed, nothing ever comes back
+      openExternal: (url: string) => {
+        attempts += 1;
+        if (attempts > 1) follow(url);
+      },
+      httpClient: tokenServer([
+        { access_token: "a", refresh_token: "r", expires_in: 3600, scope: SCOPE },
+      ]),
+    });
+    const abandoned = auth.start(config);
+    await vi.waitFor(() => expect(attempts).toBe(1));
+    await expect(auth.start(config)).resolves.toMatchObject({ ok: true });
+    await expect(abandoned).resolves.toEqual({ ok: false, error: "GDRIVE_AUTH_SUPERSEDED" });
+    await expect(auth.status()).resolves.toMatchObject({ connected: true });
+  });
+
   it("reports a denied Drive permission", async () => {
     const auth = createGDriveAuth({
       store: makeStore(),

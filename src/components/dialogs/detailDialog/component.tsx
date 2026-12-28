@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
+import "../updateDialog/updateInfo.css";
 import "./updateInfo.css";
 import { useAppStore } from "../../../store/useAppStore";
 import { Trans } from "react-i18next";

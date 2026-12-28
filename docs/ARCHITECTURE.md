@@ -269,3 +269,18 @@ Exempt: pure Q&A, information lookups, plain commands (`ls`, `git status`).
 - **Reader utils** (`src/utils/reader/`) affect iframe rendering, so manually regression-test after changes.
 - **Logging:** never log tokens, passwords or full book paths at info level.
 - **Tests:** Vitest unit tests live at `src/**/*.test.ts`; Playwright E2E is planned.
+
+## 11. What this fork changed in the UI
+
+The name, logo, app id (`xyz.960960.koodo`), data folder and `koodo-reader://` links are upstream's, so **don't install this build next to the official Koodo Reader**: they would replace each other and share data. Only `repository` and the publish target in `package.json` point to this fork.
+
+**Updater removed:** upstream's update dialog downloads and runs the official Koodo installer. `UpdateInfo` is no longer mounted in `header/component.tsx`, and the related General setting is gone. The dialog's stylesheet is also used by the detail, OPDS and support dialogs, which now import it themselves. The `update-win-app` IPC handler is still in `main.js` but nothing calls it.
+
+**About page, Koodo account and Pro removed (2026-12-24).** The rule in code: *Pro items render only when `isAuthed`*, and nothing in the UI can log in to Koodo any more.
+- Not mounted: `aboutSetting`, `accountSetting`, `pages/login` (route removed). The files stay so upstream merges are easy.
+- Header: account button, "Pro version" link and TEST badge removed. Without a data source, the sync button opens *Settings › Sync and backup*.
+- Behind `isAuthed`: official AI translation/dictionary/assistant/voices (`useAppStore.handleFetchPlugins`), official OCR, full-text translation + word definitions (reader toolbar), multi-role speech, "Get metadata" and "Recognize title with AI" (edit dialog), "From cloud storage" import, and every upstream data source.
+- Free alternatives still work: translation/dictionary/voice plugins, local dictionaries, system voices, system/Paddle OCR, and the user's own AI key (*AI service*).
+- "Get debug logs" and "Open console" moved to *More settings*. The settings sidebar shows version, "Modified version" and a link to our source code.
+
+**License (AGPL-3.0):** keep `LICENSE`, the notice at the top of `README.md`, the copyright line, and the credit + source link in the settings sidebar (§13 asks for a source offer to anyone who uses the web version).

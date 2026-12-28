@@ -1,5 +1,7 @@
 # Koodo Reader fork: developer docs
 
+In these docs, "Koodo" means upstream: its code, bundles, account and servers. What this fork removed: [ARCHITECTURE.md §11](ARCHITECTURE.md#11-what-this-fork-changed-in-the-ui).
+
 Working reference for this fork. Its goal is a **self-owned Google Drive folder sync** that covers books, covers, reading progress, bookmarks, notes/highlights and library metadata across a desktop PC, a laptop and a phone. It must not depend on Koodo's account, Pro plan or cloud servers.
 
 | Doc | Read it when you need… |
@@ -8,6 +10,7 @@ Working reference for this fork. Its goal is a **self-owned Google Drive folder 
 | [DATA_AND_STORAGE.md](DATA_AND_STORAGE.md) | Persistence details: SQLite tables (exact DDL), `localStorage` config namespaces, on-disk layout, web storage, tokens, backups |
 | [EXISTING_SYNC_ANALYSIS.md](EXISTING_SYNC_ANALYSIS.md) | How upstream sync, backup and Google Drive work today, what is inside the bundles vs editable code, and every Koodo account/Pro gate |
 | [GDRIVE_SYNC_DESIGN.md](GDRIVE_SYNC_DESIGN.md) | The plan: architecture, Drive folder layout, OAuth, conflict rules, exact files and IPC to add or change, milestones, open decisions |
+| [FUTURE_FEATURES.md](FUTURE_FEATURES.md) | Koodo Pro features we don't have, how we could build our own, and a suggested order |
 
 ## TL;DR: facts that shape every decision
 

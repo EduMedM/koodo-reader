@@ -87,6 +87,7 @@ export const getGDriveErrorMessage = (error?: string) => {
 // ---- web: Google Identity Services token client --------------------------
 
 let gisLoading: Promise<void> | null = null;
+let isExpiryNoticeShown = false;
 
 const getGis = (): GisOAuth2 | undefined =>
   (window as unknown as { google?: { accounts?: { oauth2?: GisOAuth2 } } }).google
@@ -122,6 +123,13 @@ const readSavedWebToken = (): SavedWebToken | null => {
   return null;
 };
 
+const getValidWebToken = (): string | null => {
+  const saved = readSavedWebToken();
+  return saved && saved.expiresAt - TOKEN_EXPIRY_MARGIN_MS > Date.now()
+    ? saved.accessToken
+    : null;
+};
+
 // Opens Google's popup; must run soon after a user gesture or the browser
 // blocks it (error "popup_failed_to_open").
 const requestWebToken = async (prompt: string): Promise<string> => {
@@ -148,6 +156,7 @@ const requestWebToken = async (prompt: string): Promise<string> => {
           expiresAt: Date.now() + Number(response.expires_in ?? 3600) * 1000,
         };
         ConfigService.setItem(WEB_TOKEN_KEY, JSON.stringify(saved));
+        isExpiryNoticeShown = false;
         resolve(saved.accessToken);
       },
       error_callback: (error) => {
@@ -163,10 +172,8 @@ const requestWebToken = async (prompt: string): Promise<string> => {
 // Web access tokens last about an hour and there is no refresh token; an
 // expired token is re-requested silently when Google allows it.
 export const getBrowserAccessToken = async (): Promise<string> => {
-  const saved = readSavedWebToken();
-  if (saved && saved.expiresAt - TOKEN_EXPIRY_MARGIN_MS > Date.now()) {
-    return saved.accessToken;
-  }
+  const token = getValidWebToken();
+  if (token) return token;
   try {
     return await requestWebToken("");
   } catch (error) {
@@ -240,7 +247,7 @@ export const getGDriveStatus = async (): Promise<GDriveAuthStatus> => {
 // Stand-in for the Koodo-server-decrypted credentials that getCloudToken()
 // returns for upstream data sources. Holds no secrets: desktop tokens stay in
 // the main process, web tokens are fetched by the browser transport.
-// null → the sync aborts with "Cannot get sync config".
+// null → the sync aborts; the reason is shown here, not by the caller.
 export const getGDriveCloudConfig = async (): Promise<GDriveCloudConfig | null> => {
   const status = await getGDriveStatus();
   if (!status.connected) {
@@ -261,6 +268,20 @@ export const getGDriveCloudConfig = async (): Promise<GDriveCloudConfig | null> 
     }
   }
   return { service: GDRIVE_SERVICE, rootFolderName: GDRIVE_ROOT_FOLDER_NAME };
+};
+
+// Syncs that start on their own (page load, return to the tab, timer) can't
+// renew an expired web token: without a click the browser blocks Google's
+// popup. They skip instead, with one notice per expiry.
+export const canAutoSyncGDrive = (): boolean => {
+  if (isElectron || getValidWebToken()) return true;
+  if (!isExpiryNoticeShown) {
+    isExpiryNoticeShown = true;
+    toast(i18n.t("Google Drive session expired, tap the sync button to reconnect"), {
+      id: "gdrive-status",
+    });
+  }
+  return false;
 };
 
 // Call first thing in a click handler (web) so an expired token can be

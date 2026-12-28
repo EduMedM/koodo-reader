@@ -680,6 +680,28 @@ const MoreSetting = () => {
               </div>
             </div>
           )}
+          <div className="setting-dialog-new-title">
+            <Trans>Get debug logs</Trans>
+            <span
+              className="change-location-button"
+              onClick={() => {
+                window.electronAPI.invoke("get-debug-logs", "ping");
+              }}
+            >
+              <Trans>Locate</Trans>
+            </span>
+          </div>
+          <div className="setting-dialog-new-title">
+            <Trans>Open console</Trans>
+            <span
+              className="change-location-button"
+              onClick={() => {
+                window.electronAPI.invoke("open-console", "ping");
+              }}
+            >
+              <Trans>View</Trans>
+            </span>
+          </div>
         </>
       )}
     </>

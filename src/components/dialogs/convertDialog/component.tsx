@@ -78,6 +78,9 @@ const ConvertDialog = () => {
   );
   const engineList = getOcrEngineList(plugins);
   const filteredOcrEngineList = engineList.filter((item) => {
+    if (item.isPro && !isAuthed) {
+      return false;
+    }
     if (!isElectron && isScanned) {
       return item.value !== "system-ocr";
     }

@@ -154,6 +154,10 @@ const SyncSetting = () => {
   const handleAddGDrive = async () => {
     toast.loading(t("Connecting to Google Drive"), { id: "adding-sync-id" });
     const result = await connectGDrive();
+    if (result.error === "GDRIVE_AUTH_SUPERSEDED") {
+      // the user started over; the newer attempt owns the toast
+      return;
+    }
     if (!result.ok) {
       toast.error(getGDriveErrorMessage(result.error), {
         id: "adding-sync-id",
@@ -802,6 +806,10 @@ const SyncSetting = () => {
           {driveList
             .filter((item) => {
               if (item.value === "microsoft_exp") {
+                return false;
+              }
+              // upstream sources need a Koodo Pro login (Koodo's token server)
+              if (item.isPro && !isAuthed) {
                 return false;
               }
               if (!isElectron) {

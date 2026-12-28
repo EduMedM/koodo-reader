@@ -4,11 +4,9 @@ import { useAppStore } from "../../../store/useAppStore";
 import { Trans } from "react-i18next";
 import GeneralSetting from "../../../containers/settings/generalSetting";
 import SyncSetting from "../../../containers/settings/syncSetting";
-import AccountSetting from "../../../containers/settings/accountSetting";
 import PluginSetting from "../../../containers/settings/pluginSetting";
 import ReadingSetting from "../../../containers/settings/readingSetting";
 import AppearanceSetting from "../../../containers/settings/appearanceSetting";
-import AboutSetting from "../../../containers/settings/aboutSetting";
 import DataSetting from "../../../containers/settings/dataSetting";
 import AISetting from "../../../containers/settings/aiSetting";
 import BackgroundSetting from "../../../containers/settings/backgroundSetting";
@@ -19,6 +17,8 @@ import DictSetting from "../../../containers/settings/dictSetting";
 import MoreSetting from "../../../containers/settings/moreSetting";
 import ShortcutSetting from "../../../containers/settings/shortcutSetting";
 import { isElectron } from "react-device-detect";
+import packageJson from "../../../../package.json";
+import { openExternalUrl } from "../../../utils/common";
 const SettingDialog = () => {
   const settingMode = useAppStore((s) => s.manager.settingMode);
   const handleSetting = useAppStore((s) => s.handleSetting);
@@ -79,10 +79,6 @@ const SettingDialog = () => {
         return "Plugins";
       case "sync":
         return "Sync and backup";
-      case "account":
-        return "Account";
-      case "about":
-        return "About";
       case "ai":
         return "AI service";
       case "background":
@@ -112,7 +108,6 @@ const SettingDialog = () => {
 
           {/* First group */}
           <div className="setting-dialog-sidebar-group">
-            {renderSidebarItem("account", "icon-user", "Account", "18px")}
             {renderSidebarItem("general", "icon-setting", "General", "")}
             {renderSidebarItem("data", "icon-archive", "Data", "15px")}
             {renderSidebarItem(
@@ -141,7 +136,6 @@ const SettingDialog = () => {
               "More settings",
               "13px"
             )}
-            {renderSidebarItem("about", "icon-detail", "About", "18px")}
           </div>
 
           <hr className="setting-dialog-sidebar-divider" />
@@ -187,6 +181,18 @@ const SettingDialog = () => {
                 "18px"
               )}
           </div>
+
+          {/* AGPL-3.0: credit the original and offer the source code */}
+          <div
+            className="setting-dialog-sidebar-credit"
+            onClick={() => {
+              openExternalUrl(packageJson.repository);
+            }}
+          >
+            {"Koodo Reader " + packageJson.version}
+            <br />
+            <Trans>Modified version</Trans>
+          </div>
         </div>
 
         {/* 右侧主内容区 */}
@@ -216,12 +222,8 @@ const SettingDialog = () => {
               <AppearanceSetting />
             ) : settingMode === "sync" ? (
               <SyncSetting />
-            ) : settingMode === "account" ? (
-              <AccountSetting />
             ) : settingMode === "data" ? (
               <DataSetting />
-            ) : settingMode === "about" ? (
-              <AboutSetting />
             ) : settingMode === "ai" ? (
               <AISetting />
             ) : settingMode === "background" ? (

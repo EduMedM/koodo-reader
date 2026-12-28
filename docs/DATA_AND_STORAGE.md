@@ -132,8 +132,8 @@ All tokens are held in **one JSON map** that is saved and loaded as a whole (`sa
 
 ```
 <userData>/                         app.getPath("userData")  (main.js:82)
-│                                   ⚠️ dev (`electron .`) uses the package name "koodo-reader";
-│                                      packaged builds use productName "Koodo Reader" (Electron default naming)
+│                                   = %APPDATA%\koodo-reader, from `package.json › name`. Dev and
+│                                   installed builds share it (installer.nsh removes the same path on uninstall)
 ├── config.json                     electron-store (§4) ⚠️ default filename
 ├── logs/debug.log                  electron-log, 1 MB cap (main.js:352-354) ⚠️ default location
 ├── Local Storage/leveldb/          Chromium localStorage → ConfigService data (§3) ⚠️ Chromium default

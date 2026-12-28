@@ -41,7 +41,8 @@ const callbackPage = (ok) =>
 // Starts a one-shot HTTP server on 127.0.0.1 and resolves with the
 // authorization code delivered to it. onListening(port) runs once the port
 // is known so the caller can build the redirect URI and open the browser.
-const waitForAuthCode = (expectedState, onListening) =>
+// onCancelable(cancel) hands out a function that aborts the wait.
+const waitForAuthCode = (expectedState, onListening, onCancelable) =>
   new Promise((resolve, reject) => {
     let settled = false;
     const server = http.createServer((req, res) => {
@@ -77,6 +78,7 @@ const waitForAuthCode = (expectedState, onListening) =>
       if (error) reject(error);
       else resolve(code);
     };
+    onCancelable(() => finish(new GDriveAuthError("GDRIVE_AUTH_SUPERSEDED")));
     server.on("error", (error) => finish(error));
     server.listen(0, "127.0.0.1", () => {
       try {
@@ -104,7 +106,7 @@ const createGDriveAuth = ({
   let accessToken = "";
   let expiresAt = 0;
   let refreshing = null;
-  let loginInProgress = false;
+  let cancelPendingLogin = null;
 
   const canEncrypt = () => {
     try {
@@ -171,10 +173,10 @@ const createGDriveAuth = ({
     ) {
       return { ok: false, error: "GDRIVE_NOT_CONFIGURED" };
     }
-    if (loginInProgress) {
-      return { ok: false, error: "GDRIVE_AUTH_IN_PROGRESS" };
-    }
-    loginInProgress = true;
+    // Closing the browser tab sends us nothing, so a new attempt replaces the
+    // one still waiting instead of being refused until it times out.
+    if (cancelPendingLogin) cancelPendingLogin();
+    let cancelThisLogin = null;
     try {
       const verifier = base64Url(crypto.randomBytes(32));
       const challenge = base64Url(
@@ -196,6 +198,9 @@ const createGDriveAuth = ({
           prompt: "consent",
         });
         openExternal(`${AUTH_URL}?${query.toString()}`);
+      }, (cancel) => {
+        cancelThisLogin = cancel;
+        cancelPendingLogin = cancel;
       });
       const tokens = await httpClient.postForm(TOKEN_URL, {
         code,
@@ -228,7 +233,7 @@ const createGDriveAuth = ({
         error: (error && error.code) || "GDRIVE_AUTH_FAILED",
       };
     } finally {
-      loginInProgress = false;
+      if (cancelPendingLogin === cancelThisLogin) cancelPendingLogin = null;
     }
   };
 

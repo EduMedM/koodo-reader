@@ -1,3 +1,8 @@
+> This is a modified version of [Koodo Reader](https://github.com/koodo-reader/koodo-reader) by App by Troye,
+> changed since December 2026: it adds sync with a personal Google Drive folder.
+> It is not affiliated with or supported by the original project. License: [AGPL-3.0](./LICENSE), same as the original.
+> Developer docs: [docs/](./docs/README.md). The rest of this page is the original Koodo Reader README.
+
 <div align="left">
 
 [简体中文](./README_cn.md) | [हिंदी](./README_hi.md)

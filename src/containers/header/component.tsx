@@ -6,11 +6,9 @@ import SearchBox from "../../components/searchBox";
 import ImportLocal from "../../components/importLocal";
 import {
   ConfigService,
-  KookitConfig,
   KOReaderUtil,
   CollectionUtil,
 } from "../../assets/lib/kookit-extra-browser.min";
-import UpdateInfo from "../../components/dialogs/updateDialog";
 import { generateSnapshot } from "../../utils/file/backup";
 import chatWidget from "../../assets/images/chat-widget.png";
 import { isElectron } from "react-device-detect";
@@ -52,6 +50,7 @@ import { getNotification } from "../../utils/request/common";
 import TokenService from "../../utils/storage/tokenService";
 import {
   GDRIVE_SERVICE,
+  canAutoSyncGDrive,
   prepareGDriveSession,
 } from "../../utils/storage/gdriveAuth";
 import { useAppStore } from "../../store/useAppStore";
@@ -61,7 +60,6 @@ export interface HeaderProps {
 }
 
 export interface HeaderState {
-  isHidePro: boolean;
   isSync: boolean;
   notificationCount: number;
 }
@@ -103,7 +101,6 @@ const Header = (props: HeaderProps) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [state, setState] = useState<HeaderState>({
-    isHidePro: false,
     isSync: false,
     notificationCount: 0,
   });
@@ -133,6 +130,10 @@ const Header = (props: HeaderProps) => {
     setState((prevState) => ({ ...prevState, isSync: value }));
   };
 
+  const canAutoSync = () =>
+    ConfigService.getItem("defaultSyncOption") !== GDRIVE_SERVICE ||
+    canAutoSyncGDrive();
+
   const startScheduledSync = () => {
     if (scheduledSyncTimerRef.current) {
       clearInterval(scheduledSyncTimerRef.current);
@@ -161,7 +162,7 @@ const Header = (props: HeaderProps) => {
       ) {
         return;
       }
-      if (!isSyncRef.current && !isSyncingRef.current) {
+      if (!isSyncRef.current && !isSyncingRef.current && canAutoSync()) {
         // Koodo API calls without a login answer 401, which wipes the data
         // source settings (handleExitApp); only fetch user info when logged in.
         const userInfo = useAppStore.getState().manager.isAuthed
@@ -237,7 +238,8 @@ const Header = (props: HeaderProps) => {
     if (
       ConfigService.getReaderConfig("isDisableAutoSync") !== "yes" &&
       ConfigService.getItem("defaultSyncOption") &&
-      !isSyncRef.current
+      !isSyncRef.current &&
+      canAutoSync()
     ) {
       ConfigService.setItem("isFinshReading", "yes");
       let userInfo = useAppStore.getState().manager.isAuthed
@@ -329,7 +331,10 @@ const Header = (props: HeaderProps) => {
       ConfigService.getItem("defaultSyncOption") || ""
     );
     if (Object.keys(config).length === 0) {
-      toast.error(t("Cannot get sync config"));
+      // getGDriveCloudConfig already told the user what is wrong
+      if (ConfigService.getItem("defaultSyncOption") !== GDRIVE_SERVICE) {
+        toast.error(t("Cannot get sync config"));
+      }
       return false;
     }
     await checkMissingBook();
@@ -414,7 +419,9 @@ const Header = (props: HeaderProps) => {
       toast.error(
         t("Sync failed") +
           ": " +
-          (error instanceof Error ? error.message : String(error))
+          (error instanceof Error ? error.message : String(error)),
+        // same id as "Start syncing", so the error replaces it
+        { id: "syncing", duration: 6000 }
       );
       clearInterval(timerRef.current);
       setIsSync(false);
@@ -562,7 +569,9 @@ const Header = (props: HeaderProps) => {
       toast.error(
         t("Sync failed") +
           ": " +
-          (error instanceof Error ? error.message : String(error))
+          (error instanceof Error ? error.message : String(error)),
+        // same id as "Start syncing", so the error replaces it
+        { id: "syncing", duration: 6000 }
       );
 
       return;
@@ -604,9 +613,6 @@ const Header = (props: HeaderProps) => {
             "storageLocation",
             ConfigService.getReaderConfig("storageLocation")
           );
-        }
-        if (ConfigService.getReaderConfig("isHidePro") === "yes") {
-          setPartialState({ isHidePro: true });
         }
 
         //Check for data update
@@ -712,8 +718,10 @@ const Header = (props: HeaderProps) => {
       ) {
         // Without a Koodo login the isAuthed effect below never runs the
         // startup sync, so do it here for our own Google Drive source.
-        setIsSync(true);
-        await handleCloudSyncRef.current(null);
+        if (canAutoSync()) {
+          setIsSync(true);
+          await handleCloudSyncRef.current(null);
+        }
         await handleOpenLastReadBook();
         await autoScanFoldersOnStart();
       }
@@ -881,31 +889,6 @@ const Header = (props: HeaderProps) => {
             ></span>
           </span>
         </div>
-        {!isAuthed && window.location.hostname !== "web.koodoreader.cn" && (
-          <div
-            className="setting-icon-container"
-            onClick={() => {
-              handleSetting(true);
-              handleSettingMode("account");
-              handleAbout(false);
-            }}
-            onMouseLeave={() => {
-              handleAbout(false);
-            }}
-            style={{ marginTop: "2px", fontWeight: "bold" }}
-          >
-            <span
-              data-tooltip-id="my-tooltip"
-              data-tooltip-content={t("Register / Login")}
-              data-tooltip-place="left"
-            >
-              <span
-                className="icon-account setting-icon"
-                style={{ fontSize: "25px" }}
-              ></span>
-            </span>
-          </div>
-        )}
         {!isAuthed &&
         window.location.hostname === "web.koodoreader.cn" ? null : (
           <div
@@ -936,10 +919,13 @@ const Header = (props: HeaderProps) => {
                   ConfigService.getReaderConfig("isEnableKoReaderSync") !==
                   "yes"
                 ) {
-                  toast(t("Please upgrade to Pro to use this feature"));
+                  toast(
+                    t(
+                      "Please add data source in the setting-Sync and backup first"
+                    )
+                  );
                   handleSetting(true);
-                  handleSettingMode("account");
-                  setIsSync(false);
+                  handleSettingMode("sync");
                 } else {
                   setIsSync(true);
                   await handleKOReaderSync();
@@ -966,37 +952,6 @@ const Header = (props: HeaderProps) => {
         )}
       </div>
 
-      {!isAuthed &&
-      !state.isHidePro &&
-      window.location.hostname !== "web.koodoreader.cn" ? (
-        <div className="header-report-container">
-          <span
-            style={{ textDecoration: "underline" }}
-            onClick={() => {
-              if (
-                window.location.hostname !== "web.koodoreader.com" &&
-                !isElectron
-              ) {
-                handleSetting(true);
-                handleSettingMode("account");
-                return;
-              }
-              navigate("/login");
-            }}
-          >
-            <Trans>Pro version</Trans>
-            <span> </span>
-          </span>
-
-          <span
-            className="icon-close icon-pro-close"
-            onClick={() => {
-              ConfigService.setReaderConfig("isHidePro", "yes");
-              setPartialState({ isHidePro: true });
-            }}
-          ></span>
-        </div>
-      ) : null}
       {isAuthed &&
       userInfo &&
       ((userInfo.type === "pro" &&
@@ -1082,28 +1037,12 @@ const Header = (props: HeaderProps) => {
           </span>
         </div>
       ) : null}
-      {KookitConfig.CloudMode !== "production" ? (
-        <div className="header-report-container" style={{ right: "300px" }}>
-          <span
-            style={{
-              color: "red",
-              opacity: 1,
-              fontWeight: "bold",
-            }}
-          >
-            <Trans>TEST</Trans>
-            <span> </span>
-          </span>
-        </div>
-      ) : null}
-
       <ImportLocal
         {...({
           handleDrag: props.handleDrag,
         } as any)}
       />
       <SupportDialog />
-      <UpdateInfo />
     </div>
   );
 };

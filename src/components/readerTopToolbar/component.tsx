@@ -43,6 +43,7 @@ const NO_DRAG_REGION_STYLE = {
 
 const ReaderTopToolbar = (props: ReaderTopToolbarProps) => {
   const currentBook = useAppStore((s) => s.book.currentBook);
+  const isAuthed = useAppStore((s) => s.manager.isAuthed);
   const htmlBook = useAppStore((s) => s.reader.htmlBook);
   const readerMode = useAppStore((s) => s.reader.readerMode);
   const isSettingLocked = useAppStore((s) => s.reader.isSettingLocked);
@@ -376,18 +377,20 @@ const ReaderTopToolbar = (props: ReaderTopToolbarProps) => {
         >
           {currentBook && !isReadingRawPDF(currentBook) && (
             <>
-              <div
-                className="reader-setting-icon-container"
-                {...props.handleDialogButtonHover(
-                  handleStudyLangDialog,
-                  ".study-lang-dialog-container"
-                )}
-              >
-                <span
-                  className="icon-trans reader-setting-icon"
-                  style={{ fontSize: 19 }}
-                ></span>
-              </div>
+              {isAuthed && (
+                <div
+                  className="reader-setting-icon-container"
+                  {...props.handleDialogButtonHover(
+                    handleStudyLangDialog,
+                    ".study-lang-dialog-container"
+                  )}
+                >
+                  <span
+                    className="icon-trans reader-setting-icon"
+                    style={{ fontSize: 19 }}
+                  ></span>
+                </div>
+              )}
               <div
                 className="reader-setting-icon-container"
                 {...props.handleDialogButtonHover(

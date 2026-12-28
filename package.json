@@ -11,7 +11,7 @@
     "node": ">=22.12.0",
     "npm": ">=6.0.0"
   },
-  "repository": "https://github.com/koodo-reader/koodo-reader",
+  "repository": "https://github.com/EduMedM/koodo-reader",
   "private": false,
   "resolutions": {
     "node-gyp": "^10.0.0"
@@ -190,7 +190,7 @@
     "publish": {
       "provider": "github",
       "repo": "koodo-reader",
-      "owner": "koodo-reader"
+      "owner": "EduMedM"
     },
     "buildDependenciesFromSource": false,
     "nodeGypRebuild": false,

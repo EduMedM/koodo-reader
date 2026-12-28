@@ -766,3 +766,11 @@
 .ai-setting-form-row .token-dialog-username-box {
   margin-top: 0;
 }
+
+.setting-dialog-sidebar-credit {
+  margin: 15px 0px 20px 20px;
+  font-size: 12px;
+  line-height: 1.5;
+  opacity: 0.5;
+  cursor: pointer;
+}
